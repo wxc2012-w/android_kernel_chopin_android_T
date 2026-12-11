@@ -8,25 +8,32 @@ name: Build chopin 4.14
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: ubuntu:focal
     steps:
+      - name: Deps
+        run: |
+          apt-get update
+          apt-get install -y gcc-9-aarch64-linux-gnu g++-9-aarch64-linux-gnu binutils-aarch64-linux-gnu make bc bison flex libssl-dev python3 git curl
+          ln -sf /usr/bin/aarch64-linux-gnu-gcc-9 /usr/local/bin/aarch64-linux-gnu-gcc
+          ln -sf /usr/bin/aarch64-linux-gnu-g++-9 /usr/local/bin/aarch64-linux-gnu-g++
+          ln -sf /usr/bin/aarch64-linux-gnu-ld /usr/local/bin/aarch64-linux-gnu-ld
+          aarch64-linux-gnu-gcc --version
+
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup GCC
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-10-aarch64-linux-gnu g++-10-aarch64-linux-gnu binutils-aarch64-linux-gnu
-          sudo ln -sf /usr/bin/aarch64-linux-gnu-gcc-10 /usr/local/bin/aarch64-linux-gnu-gcc
-          sudo ln -sf /usr/bin/aarch64-linux-gnu-g++-10 /usr/local/bin/aarch64-linux-gnu-g++
-          aarch64-linux-gnu-gcc --version
+
       - name: Build
         run: |
           make O=out ARCH=arm64 chopin_user_defconfig
           ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
           make O=out ARCH=arm64 olddefconfig
           make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+
       - name: Build dtb
         run: |
           make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- dtbs
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
