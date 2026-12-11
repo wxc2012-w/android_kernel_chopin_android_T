@@ -18,6 +18,8 @@ jobs:
       - name: Build
         run: |
           make O=out ARCH=arm64 chopin_user_defconfig
+          ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
+          make O=out ARCH=arm64 olddefconfig
           make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
       - name: Build dtb
         run: |
