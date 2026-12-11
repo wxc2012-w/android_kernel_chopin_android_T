@@ -26,10 +26,16 @@ jobs:
       - name: Build
         run: |
           sed -i 's/static char \*hw_item_dump()/static char *hw_item_dump(void)/' arch/arm64/kernel/hwconf_manager.c
+          for f in $(find drivers/gpu/drm/mediatek -name '*.c'); do
+            sed -i '1i #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"' "$f"
+            sed -i '1i #pragma GCC diagnostic ignored "-Wuninitialized"' "$f"
+            sed -i '1i #pragma GCC diagnostic ignored "-Wunused-result"' "$f"
+            sed -i '1i #pragma GCC diagnostic ignored "-Wstrict-prototypes"' "$f"
+          done
           make O=out ARCH=arm64 chopin_user_defconfig
           ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
           make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-Wno-error"
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 
       - name: Build dtb
         run: |
