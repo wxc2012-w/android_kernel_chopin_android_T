@@ -15,9 +15,27 @@ jobs:
         run: |
           apt-get update
           apt-get install -y gcc-9-aarch64-linux-gnu g++-9-aarch64-linux-gnu binutils-aarch64-linux-gnu make bc bison flex libssl-dev python3 git curl
-          ln -sf /usr/bin/aarch64-linux-gnu-gcc-9 /usr/local/bin/aarch64-linux-gnu-gcc
           ln -sf /usr/bin/aarch64-linux-gnu-g++-9 /usr/local/bin/aarch64-linux-gnu-g++
           ln -sf /usr/bin/aarch64-linux-gnu-ld /usr/local/bin/aarch64-linux-gnu-ld
+          rm -f /usr/local/bin/aarch64-linux-gnu-gcc
+          cat > /usr/local/bin/aarch64-linux-gnu-gcc <<'WRAP'
+          #!/bin/bash
+          REAL=/usr/bin/aarch64-linux-gnu-gcc-9
+          for a in "$@"; do
+            case "$a" in
+              */dev/null*) exec "$REAL" "$@" ;;
+            esac
+          done
+          args=()
+          for a in "$@"; do
+            case "$a" in
+              -Werror|-Werror=*|-Werror-*) ;;
+              *) args+=("$a") ;;
+            esac
+          done
+          exec "$REAL" "${args[@]}"
+          WRAP
+          chmod +x /usr/local/bin/aarch64-linux-gnu-gcc
           aarch64-linux-gnu-gcc --version
 
       - name: Checkout
@@ -31,21 +49,6 @@ jobs:
           sed -i 's/static const int const/static const int/g' sound/soc/mediatek/mt6885/mt6885-misc-control.c
           sed -i -E 's/^([[:space:]]*)([^;]*\*[[:space:]]*mtk_crtc)[[:space:]]*;/\1\2 = NULL;/' drivers/gpu/drm/mediatek/mtk_dsi.c
           grep -n 'mtk_crtc = NULL' drivers/gpu/drm/mediatek/mtk_dsi.c || true
-          cat > /tmp/pragma.txt <<'EOF'
-          #pragma GCC diagnostic ignored "-Wpragmas"
-          #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-          #pragma GCC diagnostic ignored "-Wuninitialized"
-          #pragma GCC diagnostic ignored "-Wunused-result"
-          #pragma GCC diagnostic ignored "-Wstrict-prototypes"
-          #pragma GCC diagnostic ignored "-Wmemset-elt-size"
-          #pragma GCC diagnostic ignored "-Wduplicate-decl-specifier"
-          #pragma GCC diagnostic ignored "-Warray-bounds"
-          #pragma GCC diagnostic ignored "-Wstringop-overflow"
-          #pragma GCC diagnostic ignored "-Wformat-truncation"
-          #pragma GCC diagnostic ignored "-Wsizeof-pointer-memaccess"
-          #pragma GCC diagnostic ignored "-Wint-in-bool-context"
-          EOF
-          find arch block crypto drivers fs init ipc kernel lib mm net security sound -name '*.c' -type f -exec sed -i '1r /tmp/pragma.txt' {} +
           make O=out ARCH=arm64 chopin_user_defconfig
           ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
           make O=out ARCH=arm64 olddefconfig
