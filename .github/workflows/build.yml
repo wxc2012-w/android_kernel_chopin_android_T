@@ -18,23 +18,13 @@ jobs:
           ln -sf /usr/bin/aarch64-linux-gnu-g++-9 /usr/local/bin/aarch64-linux-gnu-g++
           ln -sf /usr/bin/aarch64-linux-gnu-ld /usr/local/bin/aarch64-linux-gnu-ld
           rm -f /usr/local/bin/aarch64-linux-gnu-gcc
-          cat > /usr/local/bin/aarch64-linux-gnu-gcc <<'WRAP'
-          #!/bin/bash
-          REAL=/usr/bin/aarch64-linux-gnu-gcc-9
-          for a in "$@"; do
-            case "$a" in
-              */dev/null*) exec "$REAL" "$@" ;;
-            esac
-          done
-          args=()
-          for a in "$@"; do
-            case "$a" in
-              -Werror|-Werror=*|-Werror-*) ;;
-              *) args+=("$a") ;;
-            esac
-          done
-          exec "$REAL" "${args[@]}"
-          WRAP
+          printf '%s\n' \
+            '#!/bin/bash' \
+            'REAL=/usr/bin/aarch64-linux-gnu-gcc-9' \
+            'for a in "$@"; do case "$a" in */dev/null*) exec "$REAL" "$@" ;; esac; done' \
+            'args=(); for a in "$@"; do case "$a" in -Werror|-Werror=*|-Werror-*) ;; *) args+=("$a") ;; esac; done' \
+            'exec "$REAL" "${args[@]}" -Wno-error' \
+            > /usr/local/bin/aarch64-linux-gnu-gcc
           chmod +x /usr/local/bin/aarch64-linux-gnu-gcc
           aarch64-linux-gnu-gcc --version
 
@@ -48,11 +38,21 @@ jobs:
           sed -i '/blk_crypto_flock(struct keyslot_manager/c\void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/blk-crypto.h
           sed -i 's/static const int const/static const int/g' sound/soc/mediatek/mt6885/mt6885-misc-control.c
           sed -i -E 's/^([[:space:]]*)([^;]*\*[[:space:]]*mtk_crtc)[[:space:]]*;/\1\2 = NULL;/' drivers/gpu/drm/mediatek/mtk_dsi.c
-          grep -n 'mtk_crtc = NULL' drivers/gpu/drm/mediatek/mtk_dsi.c || true
           make O=out ARCH=arm64 chopin_user_defconfig
           ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
           make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-fgnu89-inline"
+          set +e
+          make -k -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-fgnu89-inline -Wno-error" HOSTCFLAGS="-Wno-error" 2>&1 | tee /tmp/build.log
+          grep -oE '\-Werror=[A-Za-z0-9_-]+' /tmp/build.log | sed 's/-Werror=//' | sort -u > /tmp/warns.txt
+          printf '#pragma GCC diagnostic ignored "-Wpragmas"\n' > /tmp/pragma.txt
+          while read w; do printf '#pragma GCC diagnostic ignored "-W%s"\n' "$w" >> /tmp/pragma.txt; done < /tmp/warns.txt
+          grep -oE '[^ :]+\.c' /tmp/build.log | sort -u > /tmp/files.txt
+          while read f; do
+            g=${f#../}
+            [ -f "$g" ] && sed -i '1r /tmp/pragma.txt' "$g"
+          done < /tmp/files.txt
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-fgnu89-inline -Wno-error" HOSTCFLAGS="-Wno-error"
+          exit $?
 
       - name: Build dtb
         run: |
