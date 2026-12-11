@@ -1,1 +1,40 @@
+name: Build chopin 4.14
+
+"on":
+  workflow_dispatch:
+  push:
+    branches: [ T ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Clang
+        run: |
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r450784d clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+
+      - name: Integrate Root
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -s builtin
+
+      - name: Build
+        run: |
+          make O=out ARCH=arm64 chopin_defconfig
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+
+      - name: Build dtb
+        run: |
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- dtbs
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kernel-Image
+          path: |
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/dts/mediatek/*.dtb
 
