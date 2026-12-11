@@ -11,26 +11,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-            - name: Setup GCC
+      - name: Setup GCC
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
-
-
-      - name: Integrate Roo
+      - name: Integrate Root
         run: |
           curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -s builtin
-
       - name: Build
         run: |
           make O=out ARCH=arm64 chopin_defconfig
           make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
-
       - name: Build dtb
         run: |
           make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- dtbs
-
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -38,4 +32,3 @@ jobs:
           path: |
             out/arch/arm64/boot/Image
             out/arch/arm64/boot/dts/mediatek/*.dtb
-
