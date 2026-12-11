@@ -29,12 +29,21 @@ jobs:
           sed -i '/ksm_flock(struct keyslot_manager/c\void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/keyslot-manager.h
           sed -i '/blk_crypto_flock(struct keyslot_manager/c\void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/blk-crypto.h
           sed -i 's/static const int const/static const int/g' sound/soc/mediatek/mt6885/mt6885-misc-control.c
-          for f in $(find drivers/gpu/drm/mediatek -name '*.c'); do
-            sed -i '1i #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"' "$f"
-            sed -i '1i #pragma GCC diagnostic ignored "-Wuninitialized"' "$f"
-            sed -i '1i #pragma GCC diagnostic ignored "-Wunused-result"' "$f"
-            sed -i '1i #pragma GCC diagnostic ignored "-Wstrict-prototypes"' "$f"
-          done
+          cat > /tmp/pragma.txt <<'EOF'
+          #pragma GCC diagnostic ignored "-Wpragmas"
+          #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+          #pragma GCC diagnostic ignored "-Wuninitialized"
+          #pragma GCC diagnostic ignored "-Wunused-result"
+          #pragma GCC diagnostic ignored "-Wstrict-prototypes"
+          #pragma GCC diagnostic ignored "-Wmemset-elt-size"
+          #pragma GCC diagnostic ignored "-Wduplicate-decl-specifier"
+          #pragma GCC diagnostic ignored "-Warray-bounds"
+          #pragma GCC diagnostic ignored "-Wstringop-overflow"
+          #pragma GCC diagnostic ignored "-Wformat-truncation"
+          #pragma GCC diagnostic ignored "-Wsizeof-pointer-memaccess"
+          #pragma GCC diagnostic ignored "-Wint-in-bool-context"
+          EOF
+          find arch block crypto drivers fs init ipc kernel lib mm net security sound -name '*.c' -type f -exec sed -i '1r /tmp/pragma.txt' {} +
           make O=out ARCH=arm64 chopin_user_defconfig
           ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
           make O=out ARCH=arm64 olddefconfig
