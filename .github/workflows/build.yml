@@ -29,6 +29,8 @@ jobs:
           sed -i '/ksm_flock(struct keyslot_manager/c\void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/keyslot-manager.h
           sed -i '/blk_crypto_flock(struct keyslot_manager/c\void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/blk-crypto.h
           sed -i 's/static const int const/static const int/g' sound/soc/mediatek/mt6885/mt6885-misc-control.c
+          sed -i -E 's/^([[:space:]]*)([^;]*\*[[:space:]]*mtk_crtc)[[:space:]]*;/\1\2 = NULL;/' drivers/gpu/drm/mediatek/mtk_dsi.c
+          grep -n 'mtk_crtc = NULL' drivers/gpu/drm/mediatek/mtk_dsi.c || true
           cat > /tmp/pragma.txt <<'EOF'
           #pragma GCC diagnostic ignored "-Wpragmas"
           #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
