@@ -32,10 +32,12 @@ jobs:
             sed -i '1i #pragma GCC diagnostic ignored "-Wunused-result"' "$f"
             sed -i '1i #pragma GCC diagnostic ignored "-Wstrict-prototypes"' "$f"
           done
+          sed -i '/ksm_flock(struct keyslot_manager/c\void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/keyslot-manager.h
+          sed -i '/blk_crypto_flock(struct keyslot_manager/c\void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);' include/linux/blk-crypto.h
           make O=out ARCH=arm64 chopin_user_defconfig
           ./scripts/config --file out/.config -d IKHEADERS -d IKCONFIG_PROC -d IKCONFIG
           make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-fgnu89-inline"
 
       - name: Build dtb
         run: |
